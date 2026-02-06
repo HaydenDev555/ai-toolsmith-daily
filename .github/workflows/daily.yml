@@ -1,0 +1,55 @@
+name: AI Toolsmith Daily - Auto Newsletter
+
+on:
+  schedule:
+    - cron: '0 8 * * *'  # Daily at 8:00 UTC
+  workflow_dispatch:  # Manual trigger
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  generate-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Generate Newsletter
+      run: |
+        cd projects/ai-toolsmith-daily
+        python3 scraper.py
+        mv newsletter-*.md ../../docs/newsletter.md
+
+    - name: Setup Pages
+      uses: actions/configure-pages@v5
+
+    - name: Upload artifact
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: './docs'
+
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v4
+
+    - name: Commit Archive
+      run: |
+        git config user.name "AI Toolsmith"
+        git config user.email "bot@tengstudio.ai"
+        mkdir -p archive
+        cp docs/newsletter.md archive/newsletter-$(date +%Y-%m-%d).md
+        git add archive/
+        git commit -m "Add daily newsletter for $(date +%Y-%m-%d)" || echo "No changes"
+        git push || echo "Nothing to push"
